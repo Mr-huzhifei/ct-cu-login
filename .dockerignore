@@ -1,0 +1,7 @@
+node_modules
+web/node_modules
+data
+.git
+.runlogs
+*.log
+before-*.png

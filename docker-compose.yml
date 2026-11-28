@@ -1,0 +1,24 @@
+services:
+  carrier-admin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: carrier-admin:latest
+    container_name: carrier-admin
+    restart: unless-stopped
+    # 仅绑定宿主机 127.0.0.1:9112，不暴露公网，直接供宝塔反向代理
+    ports:
+      - "127.0.0.1:9112:9112"
+    environment:
+      TZ: Asia/Shanghai
+      DUMATE_ADMIN_HOST: "0.0.0.0"
+      DUMATE_ADMIN_PORT: "9112"
+      DUMATE_ADMIN_DATA: "/app/data"
+      DUMATE_TRUST_PROXY: "1"
+      # 首次启动时的初始管理员(huzf)密码；留空则自动生成随机密码并打印在容器日志中
+      DUMATE_ADMIN_PASSWORD: ""
+      # 电信/联通通道加密密钥；留空会在首次启动时自动生成并持久化到 ./data/local-secrets.ps1
+      DUMATE_TELECOM_FLOW_SECRET: ""
+      DUMATE_UNICOM_FLOW_SECRET: ""
+    volumes:
+      - ./data:/app/data

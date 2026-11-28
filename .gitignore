@@ -1,0 +1,24 @@
+# 运行时数据与密钥（绝不提交）
+data/
+.env
+.env.*
+
+# 依赖目录（web/dist 保留入库，以便服务器 git clone 后秒级 Docker 构建）
+node_modules/
+web/node_modules/
+package-lock.json
+web/package-lock.json
+pnpm-lock.yaml
+.pnpm-store/
+
+# 日志与本地调试产物
+*.log
+*.err
+.runlogs/
+.tmptest*/
+before-*.png
+
+# 系统与编辑器文件
+Thumbs.db
+.DS_Store
+.claude/

@@ -5,7 +5,7 @@
 ## 运行方式
 
 ```bash
-# 运行全部 75 项单测（test/*.test.js + test/unit/*.test.js）
+# 运行全部 77 项单测（test/*.test.js + test/unit/*.test.js）
 npm test
 
 # 单独运行某个测试文件

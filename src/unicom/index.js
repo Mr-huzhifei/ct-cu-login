@@ -163,7 +163,10 @@ async function sendCode({ phone, appid, flow, resultToken }) {
   const now = Date.now();
   const state = flow ? openFlow(flow) : { deviceId: randomDeviceId() };
   if (!phone) throw new Error('手机号不能为空');
-  const resolvedAppid = pickAppid(appid);
+  if (state.phone && phone !== state.phone) throw new Error('登录流程手机号不匹配，请重新开始');
+  // flow 中已有 appid 时以其为准，避免发送短信后客户端切换 appid，
+  // 导致登录请求与短信发送使用不同的客户端标识。
+  const resolvedAppid = state.appid || pickAppid(appid);
   const deviceId = state.deviceId || randomDeviceId();
   const ts = timestamp();
   const body = {
@@ -220,10 +223,11 @@ async function sendCode({ phone, appid, flow, resultToken }) {
 async function validateCaptcha({ flow, ticket, randstr, mobileHex, phone, appid }) {
   if (!ticket || !randstr) throw new Error('ticket/randstr 不能为空');
   const state = flow ? openFlow(flow) : { deviceId: randomDeviceId() };
+  if (state.phone && phone && phone !== state.phone) throw new Error('登录流程手机号不匹配，请重新开始');
   const hex = mobileHex || state.mobileHex || '';
   if (!hex) throw new Error('mobile 不能为空');
   const deviceId = state.deviceId || randomDeviceId();
-  const resolvedAppid = pickAppid(appid);
+  const resolvedAppid = state.appid || pickAppid(appid);
   const payload = {
     seq: randomSeq(),
     captchaType: '10',
@@ -254,8 +258,10 @@ async function validateCaptcha({ flow, ticket, randstr, mobileHex, phone, appid 
 async function login({ phone, code, appid, flow }) {
   if (!phone || !code) throw new Error('手机号和验证码不能为空');
   const state = flow ? openFlow(flow) : { deviceId: randomDeviceId() };
+  if (state.phone && phone !== state.phone) throw new Error('登录流程手机号不匹配，请重新开始');
   const deviceId = state.deviceId || randomDeviceId();
-  const resolvedAppid = pickAppid(appid);
+  // 流程内固定使用发送短信时封存的 appid，避免流程中途切换标识。
+  const resolvedAppid = state.appid || pickAppid(appid);
   const ts = timestamp();
   const body = {
     isFirstInstall: '1',

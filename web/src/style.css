@@ -204,6 +204,18 @@ body::before {
 .ant-btn-primary:active {
   transform: translateY(0);
 }
+/* 16px 字号防 iOS Safari 聚焦时自动放大页面（<16px 就会触发缩放）。
+   只对可输入的控件生效，按钮/标签不受影响 */
+@media (max-width: 768px) {
+  .ant-input,
+  .ant-input-affix-wrapper input,
+  .ant-select-selection-search-input,
+  .ant-input-number-input,
+  textarea.ant-input {
+    font-size: 16px !important;
+  }
+}
+
 .ant-input,
 .ant-input-affix-wrapper,
 .ant-select-selector,
@@ -1100,4 +1112,212 @@ code {
   font-size: 11.5px;
   color: var(--lab-primary);
   font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================
+   移动端与窄屏全局响应式修复（<= 768px）
+   解决：表格多列挤成竖排一字一行、卡片/弹窗溢出屏幕、页头操作区错位
+   ============================================================ */
+.ant-table-wrapper {
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  /* 表格容器横向滑动，保持正常列宽不挤压成竖条 */
+  .ant-table-wrapper,
+  .ant-table-container,
+  .ant-table-content,
+  .ant-table-body {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ant-table-content > table,
+  .ant-table-body > table {
+    min-width: 560px;
+  }
+
+  /* 卡片内边距收紧，标题栏与 extra 操作区允许自动换行 */
+  .ant-card .ant-card-body {
+    padding: 14px 12px !important;
+  }
+  .ant-card .ant-card-head {
+    padding: 0 12px !important;
+    min-height: 44px;
+  }
+  .ant-card .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 0;
+  }
+  /* AntD 卡片标题默认 nowrap，窄屏上会被右侧说明挤成半截再打省略号。
+     换行后整句完整可读，标题栏高度自适应 */
+  .ant-card .ant-card-head-title {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    padding: 4px 0;
+  }
+  .ant-card .ant-card-extra {
+    margin-inline-start: 0 !important;
+    padding: 4px 0 !important;
+  }
+
+  /* 页头与操作按钮组自动折行 */
+  .page {
+    gap: 12px;
+  }
+  .page-head {
+    gap: 10px;
+  }
+  .page-head h2 {
+    font-size: 17px;
+  }
+  .page-head .actions,
+  .card-head-row .ant-space,
+  .ant-card-extra .ant-space {
+    flex-wrap: wrap !important;
+  }
+
+  /* 弹窗宽度限制在视口内，防止固定 width 撑出屏幕 */
+  .ant-modal {
+    max-width: calc(100vw - 20px) !important;
+    margin: 10px auto !important;
+    top: 16px !important;
+  }
+  .ant-modal .ant-modal-content {
+    padding: 16px 14px !important;
+  }
+
+  /* 描述列表与长文本折行 */
+  .ant-descriptions-bordered .ant-descriptions-item-label,
+  .ant-descriptions-bordered .ant-descriptions-item-content {
+    padding: 8px 10px !important;
+    word-break: break-word;
+  }
+
+  /* 极长 token / 账号串在窄屏必须能断行，否则整页被撑出横向滚动 */
+  .carrier-idbox,
+  .carrier-code,
+  .carrier-batch-val {
+    word-break: break-all;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ============================================================
+   运营商登录页窄屏（<= 640px）：输入框与按钮并排会挤成两半
+   ============================================================ */
+@media (max-width: 640px) {
+  /* 顶部横幅：图标与标题左对齐，规格胶囊可横滑 */
+  .carrier-banner {
+    padding: 14px 14px;
+    gap: 12px;
+    /* 窄屏横幅改为纵向：标题块在上，规格胶囊整行在下。
+       横排时图标会被标题挤到换行，读起来像两段无关内容 */
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .carrier-banner-left {
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .carrier-brand-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+  .carrier-banner-title {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .carrier-banner-sub {
+    font-size: 11.5px;
+    line-height: 1.55;
+  }
+  /* 规格胶囊改为可换行：横滑方案在截图里被切掉半句、又看不到滑动提示，
+     换行后每个胶囊完整可读，也不额外占高度 */
+  .carrier-banner-pills {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .carrier-pill {
+    font-size: 11px;
+    padding: 4px 9px;
+  }
+
+  /* 步骤卡：内边距收紧，编号列缩窄 */
+  .carrier-step {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px 12px;
+  }
+  .carrier-step-no {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+  .carrier-step-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .carrier-step-state {
+    margin-left: 0;
+  }
+
+  /* 输入 + 按钮：改为纵向堆叠，按钮撑满整行，大屏下不动 */
+  .carrier-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .carrier-row > .ant-btn {
+    width: 100%;
+  }
+  .cap-btn.ant-btn {
+    width: 100%;
+    min-width: 0;
+  }
+  .cap-img {
+    max-width: 140px;
+    height: 32px;
+  }
+
+  /* 操作区已在 640 断点纵向排列（见 .carrier-actions），这里补按钮高度 */
+  .carrier-actions {
+    margin-top: 14px;
+    padding-top: 12px;
+    gap: 10px;
+  }
+  .carrier-actions .ant-btn {
+    width: 100%;
+    height: 40px;
+  }
+  .carrier-actions .ant-btn-primary {
+    min-width: 0;
+  }
+  .carrier-action-note {
+    font-size: 11.5px;
+  }
+
+  /* 结果区：ID 字号收一档，避免 16 位 hex 换行 */
+  .carrier-idbox {
+    padding: 12px;
+    font-size: 15px;
+  }
+  .carrier-result-title {
+    font-size: 16px;
+  }
+  .carrier-batch-list {
+    max-height: none;
+  }
+  .carrier-batch-head {
+    flex-wrap: wrap;
+  }
+  .carrier-batch-actions .ant-btn {
+    height: 38px;
+  }
+  .carrier-segment {
+    grid-template-columns: 78px minmax(0, 1fr);
+    padding: 6px 10px;
+  }
 }

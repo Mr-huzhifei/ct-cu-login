@@ -64,12 +64,12 @@ test('全链路：send-code 触发 need_captcha → validate → 重发成功 �
   const requests = [];
   const upstream = await startHttp((req, res, raw) => {
     const body = raw.toString('utf8');
-    requests.push({ path: req.url, body });
     res.writeHead(200, { 'Content-Type': 'application/json' });
     const isForm = req.headers['content-type'] && String(req.headers['content-type']).includes('form-urlencoded');
     const fields = isForm
       ? Object.fromEntries(body.split('&').map((p) => p.split('=').map(decodeURIComponent)))
       : JSON.parse(body);
+    requests.push({ path: req.url, body, fields });
     if (req.url.includes('sendRadomNum')) {
       const mobile = fields.mobile;
       // 第一次无 resultToken → 要验证码；第二次带 resultToken → 成功
@@ -94,6 +94,10 @@ test('全链路：send-code 触发 need_captcha → validate → 重发成功 �
     assert.strictEqual(first.status, 'need_captcha');
     assert.ok(first.mobile, 'need_captcha 必须带回 mobile 十六进制串');
     assert.ok(first.flow);
+    await assert.rejects(
+      () => u.sendCode({ phone: '13900139000', appid: 'y'.repeat(64), flow: first.flow }),
+      /手机号不匹配/,
+    );
 
     const v = await u.validateCaptcha({
       flow: first.flow,
@@ -101,27 +105,36 @@ test('全链路：send-code 触发 need_captcha → validate → 重发成功 �
       randstr: 'rand-1',
       mobileHex: first.mobile,
       phone: '13800138000',
-      appid: 'x'.repeat(64),
+      // flow 已锁定 appid；校验阶段传入其它值不能切换该流程。
+      appid: 'y'.repeat(64),
     });
     assert.strictEqual(v.status, 'success');
     assert.strictEqual(v.resultToken, 'rt-123');
 
     const resend = await u.sendCode({
       phone: '13800138000',
-      appid: 'x'.repeat(64),
+      // 客户端传入新 appid 时仍必须沿用该 flow 中首次发送时固定的值。
+      appid: 'y'.repeat(64),
       flow: v.flow,
       resultToken: v.resultToken,
     });
     assert.strictEqual(resend.status, 'success');
 
+    await assert.rejects(
+      () => u.login({ phone: '13900139000', code: '123456', appid: 'x'.repeat(64), flow: resend.flow }),
+      /手机号不匹配/,
+    );
+
     const login = await u.login({
       phone: '13800138000',
       code: '123456',
-      appid: 'x'.repeat(64),
+      appid: 'z'.repeat(64),
       flow: resend.flow,
     });
     assert.strictEqual(login.status, 'success');
     assert.strictEqual(login.full, '13800138000#123456#tok-on#ecs-tok#' + 'x'.repeat(64));
+    assert.strictEqual(requests.filter((r) => r.path.includes('radomLogin'))[0].fields.appId, 'x'.repeat(64));
+    assert.strictEqual(requests.filter((r) => r.path.includes('sendRadomNum'))[1].fields.appId, 'x'.repeat(64));
   } finally {
     await upstream.close();
   }

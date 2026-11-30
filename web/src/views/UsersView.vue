@@ -63,16 +63,16 @@
          此前只有落盘没有读取口。倒序展示 + 动作/操作人筛选。 -->
     <a-card v-if="isAdmin" :bordered="false" title="审计日志" class="mt-4">
       <template #extra>
-        <a-space>
+        <a-space class="audit-tools">
           <a-select
             v-model:value="auditAction"
             size="small"
             allow-clear
             placeholder="全部动作"
-            style="width: 180px"
+            class="audit-action-select"
             :options="auditActions.map((a) => ({ label: a, value: a }))"
           />
-          <a-input v-model:value="auditActor" size="small" placeholder="操作人" style="width: 120px" allow-clear />
+          <a-input v-model:value="auditActor" size="small" placeholder="操作人" class="audit-actor-input" allow-clear />
           <a-button size="small" :loading="auditLoading" @click="loadAudit">刷新</a-button>
           <a-popconfirm
             title="确定清空全部审计日志？此操作不可恢复。"
@@ -135,7 +135,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { App as AntApp } from 'ant-design-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import client from '@/api/client'
@@ -264,6 +264,8 @@ const auditLoading = ref(false)
 const auditClearing = ref(false)
 const auditAction = ref<string | undefined>(undefined)
 const auditActor = ref('')
+let auditRequestId = 0
+let auditDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
 const auditColumns = [
   { title: '时间', key: 'ts', width: 150 },
@@ -280,30 +282,41 @@ function auditTagColor(action: string) {
 }
 
 async function loadAudit() {
+  const requestId = ++auditRequestId
   auditLoading.value = true
   try {
     const params = new URLSearchParams({ limit: '500' })
     if (auditAction.value) params.set('action', auditAction.value)
     if (auditActor.value.trim()) params.set('actor', auditActor.value.trim())
     const { data } = await client.get(`/auth/audit?${params}`)
+    if (requestId !== auditRequestId) return
     auditRows.value = (data.rows || []).map((r: any, i: number) => ({ ...r, __i: i }))
     auditActions.value = data.actions || []
     auditTotal.value = data.total || 0
   } catch (e: any) {
+    if (requestId !== auditRequestId) return
     if (e?.response?.status === 403) {
       auditRows.value = []
+      auditActions.value = []
+      auditTotal.value = 0
     } else {
       message.error(e?.response?.data?.error || '审计加载失败')
     }
   } finally {
-    auditLoading.value = false
+    if (requestId === auditRequestId) auditLoading.value = false
   }
 }
 
 async function clearAudit() {
+  // 作废清空前已经发出的查询，避免慢响应在清空完成后把旧日志写回表格。
+  auditRequestId += 1
+  auditLoading.value = false
   auditClearing.value = true
   try {
     await client.delete('/auth/audit')
+    // 清空期间新发起的查询也一并作废，防止它们在清空成功后回填旧数据。
+    auditRequestId += 1
+    auditLoading.value = false
     auditAction.value = undefined
     auditActor.value = ''
     auditRows.value = []
@@ -324,8 +337,52 @@ onMounted(() => {
   }
 })
 
-// 筛选变化自动重查（不用手动点刷新）
+// 操作人按键输入做短 debounce；每个请求仍有序号保护，筛选变动立即作废旧响应。
 watch([auditAction, auditActor], () => {
-  if (isAdmin.value) loadAudit()
+  if (!isAdmin.value) return
+  auditRequestId += 1
+  auditLoading.value = false
+  if (auditDebounceTimer) clearTimeout(auditDebounceTimer)
+  auditDebounceTimer = setTimeout(() => {
+    auditDebounceTimer = null
+    loadAudit()
+  }, 180)
+})
+
+onBeforeUnmount(() => {
+  if (auditDebounceTimer) clearTimeout(auditDebounceTimer)
+  auditRequestId += 1
 })
 </script>
+
+<style scoped>
+/* 桌面端筛选器宽度写在这里而不是行内 style：手机端要整体改成两列网格，
+   行内 style 的固定像素宽会顶穿视口 */
+.audit-action-select {
+  width: 180px;
+}
+.audit-actor-input {
+  width: 120px;
+}
+
+/* 手机端：审计筛选器改为等宽两列 */
+@media (max-width: 640px) {
+  .audit-tools {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px !important;
+    width: 100%;
+  }
+  .audit-tools :deep(.ant-space-item) {
+    min-width: 0;
+  }
+  .audit-tools :deep(.ant-select),
+  .audit-tools :deep(.ant-input-affix-wrapper),
+  .audit-tools :deep(.ant-input) {
+    width: 100% !important;
+  }
+  .audit-tools :deep(.ant-btn) {
+    width: 100%;
+  }
+}
+</style>

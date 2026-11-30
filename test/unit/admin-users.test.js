@@ -54,6 +54,27 @@ test('创建 viewer 后可以登录并拿到角色', async () => {
   assert.deepEqual(user, { username: 'ops-01', role: 'viewer' });
 });
 
+test('管理员连续重置密码会递增 session_version 并撤销上次重置后签发的会话', () => {
+  const firstPwd = auth.resetAdminPassword('first-reset-password');
+  assert.equal(auth.users().huzf.session_version, 1);
+  const token = auth.issueToken('huzf', 'admin');
+  const req = { headers: { cookie: `${auth.COOKIE_NAME}=${encodeURIComponent(token)}` } };
+  assert.ok(auth.currentUser(req), '第一次重置后签发的会话应有效');
+
+  const secondPwd = auth.resetAdminPassword('second-reset-password');
+  assert.notEqual(secondPwd, firstPwd);
+  assert.equal(auth.users().huzf.session_version, 2);
+  assert.equal(auth.currentUser(req), null, '第二次重置应撤销旧会话');
+});
+
+test('登录限流配置非法时回落安全默认值', () => {
+  for (const value of ['abc', '', '0', '-2', '1.5', '999999999999999999999']) {
+    assert.equal(auth.parseRateMax(value), 20, `非法配置 ${JSON.stringify(value)} 应回落到 20`);
+  }
+  assert.equal(auth.parseRateMax('1'), 1);
+  assert.equal(auth.parseRateMax('250'), 250);
+});
+
 test('revokeSessions 后旧 token 立即失效（改密踢会话的底层）', () => {
   const token = auth.issueToken('ops-01', 'viewer');
   const req = { headers: { cookie: `${auth.COOKIE_NAME}=${encodeURIComponent(token)}` } };

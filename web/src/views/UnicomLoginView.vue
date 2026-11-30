@@ -66,6 +66,7 @@
               </div>
               <a-input
                 v-model:value="phone"
+                :disabled="appidLocked"
                 size="large"
                 allow-clear
                 inputmode="numeric"
@@ -89,7 +90,7 @@
                 <span class="carrier-step-title">客户端标识（appid）</span>
                 <span class="carrier-step-state">{{ appidMode === 'random' ? '随机生成' : '自定义模式' }}</span>
               </div>
-              <a-radio-group v-model:value="appidMode" size="small">
+              <a-radio-group v-model:value="appidMode" size="small" :disabled="appidLocked">
                 <a-radio-button value="random">随机 appid</a-radio-button>
                 <a-radio-button value="custom">自定义 appid</a-radio-button>
               </a-radio-group>
@@ -100,7 +101,7 @@
                   随机
                 </span>
                 <span class="carrier-appid-tail" :title="appid">{{ appidHead }}…{{ appidTail }}</span>
-                <a-button type="link" size="small" @click="regenAppId">
+                <a-button type="link" size="small" :disabled="appidLocked" @click="regenAppId">
                   <template #icon><SyncOutlined /></template>
                   换一个
                 </a-button>
@@ -112,6 +113,7 @@
               <a-input
                 v-else
                 v-model:value="appid"
+                :disabled="appidLocked"
                 class="mt-2"
                 size="large"
                 allow-clear
@@ -157,7 +159,7 @@
                 </a-input>
                 <a-button
                   size="large"
-                  :disabled="cooldown > 0"
+                  :disabled="cooldown > 0 || sendLoading"
                   :loading="sendLoading"
                   @click="sendCode"
                 >
@@ -178,7 +180,7 @@
             <InfoCircleOutlined />
             <span>{{ actionNote }}</span>
           </span>
-          <a-button v-if="flow || result" :disabled="loginLoading" @click="resetFlow">
+          <a-button v-if="flow || result || appidLocked" :disabled="sendLoading || loginLoading" @click="resetFlow">
             <template #icon><ReloadOutlined /></template>
             换号 / 重新开始
           </a-button>
@@ -382,6 +384,8 @@ const status = reactive({ configured: false, flowTtlSeconds: 600, defaultAppidTa
 const phone = ref('')
 const appidMode = ref<'random' | 'custom'>('random')
 const appid = ref('')
+// 请求发出后固定该流程的 appid；响应丢失时也不允许悄悄换值重试。
+const appidLocked = ref(false)
 const code = ref('')
 const flow = ref('')
 const codeSent = ref(false)
@@ -416,8 +420,9 @@ const phoneValid = computed(() => /^1\d{10}$/.test(phone.value.trim()))
 const codeValid = computed(() => /^\d{4,8}$/.test(code.value.trim()))
 
 const actionNote = computed(() => {
-  if (result.value) return '凭证已生成并加入右侧暂存列表；换号请点「换号 / 重新开始」。'
-  if (codeSent.value) return '短信已发出，填写验证码后点击右侧按钮完成登录。'
+  // 不写「右侧」：手机端按钮在下方纵向排列，方向词会误导
+  if (result.value) return '凭证已生成并加入下方暂存列表；换号请点「换号 / 重新开始」。'
+  if (codeSent.value) return '短信已发出，填写验证码后点击下方按钮完成登录。'
   return '填写手机号并发送短信验证码。'
 })
 
@@ -507,6 +512,7 @@ function resetFlow() {
   codeSent.value = false
   result.value = null
   message.value = ''
+  appidLocked.value = false
   if (appidMode.value === 'random') appid.value = generateAppId()
 }
 
@@ -528,6 +534,8 @@ async function sendCode() {
     show('请填写正确的 11 位手机号', 'error')
     return
   }
+  // 首次请求可能已经在上游成功但响应丢失；发送前锁定，避免重试换 appid。
+  appidLocked.value = true
   sendLoading.value = true
   show('发送中...')
   try {

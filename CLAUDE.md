@@ -56,7 +56,7 @@
 │       ├── utils/              # clipboard.ts（HTTPS 与局域网 HTTP 双环境剪贴板兼容）
 │       ├── components/         # AppLogo.vue / PageHeader.vue
 │       └── style.css           # 全局主题变量（--lab-*）与 .carrier-* 公共组件样式
-└── test/                       # Node 内置 node:test 离线自动化测试（75 项）
+└── test/                       # Node 内置 node:test 离线自动化测试（77 项）
 ```
 
 ---

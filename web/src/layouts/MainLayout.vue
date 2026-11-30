@@ -1,6 +1,18 @@
 <template>
   <a-layout class="min-h-screen lab-shell">
-    <a-layout-sider v-model:collapsed="collapsed" collapsible :width="216" breakpoint="md" class="lab-sider">
+    <!-- 手机端：侧栏变成抽屉浮层，点遮罩收起 -->
+    <div v-if="isMobile && !collapsed" class="mobile-sider-mask" @click="collapsed = true" />
+    <a-layout-sider
+      v-model:collapsed="collapsed"
+      collapsible
+      :width="216"
+      :collapsed-width="isMobile ? 0 : 80"
+      :trigger="isMobile ? null : undefined"
+      breakpoint="md"
+      class="lab-sider"
+      :class="{ 'is-mobile': isMobile }"
+      @breakpoint="onBreakpoint"
+    >
       <div class="lab-logo">
         <span class="logo-mark"><AppLogo :size="19" /></span>
         <span v-if="!collapsed" class="logo-text">飞星阁<span class="logo-accent">控制台</span></span>
@@ -37,9 +49,20 @@
         </a-menu-item>
       </a-menu>
     </a-layout-sider>
-    <a-layout>
+    <a-layout class="lab-main">
       <a-layout-header class="lab-header">
         <div class="lab-left">
+          <!-- 手机端侧栏收起后唯一入口：汉堡按钮 -->
+          <button
+            v-if="isMobile"
+            type="button"
+            class="mobile-menu-btn"
+            aria-label="切换菜单"
+            @click="collapsed = !collapsed"
+          >
+            <MenuUnfoldOutlined v-if="collapsed" />
+            <MenuFoldOutlined v-else />
+          </button>
           <div class="lab-crumb">
             <span class="crumb-root">控制台</span>
             <span class="crumb-sep">/</span>
@@ -66,19 +89,35 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { SafetyCertificateOutlined, UserOutlined, LogoutOutlined } from '@ant-design/icons-vue'
+import {
+  SafetyCertificateOutlined,
+  UserOutlined,
+  LogoutOutlined,
+  MenuUnfoldOutlined,
+  MenuFoldOutlined,
+} from '@ant-design/icons-vue'
 import AppLogo from '@/components/AppLogo.vue'
 import { auth, isAdmin } from '@/stores/auth'
 
 const collapsed = ref(false)
+const isMobile = ref(false)
 const router = useRouter()
 const route = useRoute()
+
+// AntD Sider 的 breakpoint 在跨过 md（768px）时回调。
+// 手机端强制收起成 0 宽抽屉（见模板 :collapsed-width），桌面端恢复图标条。
+function onBreakpoint(broken: boolean) {
+  isMobile.value = broken
+  if (broken) collapsed.value = true
+}
 
 const selectedKeys = computed(() => [String(route.meta.key || 'users')])
 const currentTitle = computed(() => String(route.meta.title || '账户管理'))
 
 function onMenu({ key }: { key: string }) {
   router.push(`/${key}`)
+  // 手机端选完菜单直接收起抽屉，不然遮罩挡住内容还得再点一次
+  if (isMobile.value) collapsed.value = true
 }
 
 async function onLogout() {
@@ -90,6 +129,49 @@ async function onLogout() {
 <style scoped>
 .lab-shell {
   background: transparent;
+}
+/* 侧栏变 fixed 后脱离文档流，主区需要自己撑满并禁止横向溢出 */
+.lab-main {
+  min-width: 0;
+  flex: 1;
+  overflow-x: hidden;
+}
+
+/* 手机端：遮罩 + 侧栏抽屉浮层 */
+.mobile-sider-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(2px);
+  z-index: 95;
+}
+.lab-sider.is-mobile {
+  position: fixed !important;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 100;
+  height: 100vh;
+  overflow-y: auto;
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.18);
+}
+/* 收起后宽度是 0，但 1px 右边框还会在屏幕左缘留一条竖线——手机端去掉边框 */
+.lab-sider.is-mobile.ant-layout-sider-collapsed {
+  border-right: none;
+}
+.mobile-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--lab-border-strong);
+  background: var(--lab-surface);
+  color: var(--lab-text);
+  font-size: 15px;
+  flex: none;
+  cursor: pointer;
 }
 
 .lab-sider {
@@ -229,9 +311,21 @@ async function onLogout() {
   }
 }
 
+/* 窄屏顶栏：允许折行而不是横向滚动——滚动条在 sticky 顶栏上会切掉退出按钮 */
 @media (max-width: 900px) {
   .lab-header {
-    overflow-x: auto;
+    height: auto;
+    min-height: 52px;
+    line-height: 1.4;
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .lab-left {
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1 1 auto;
+    max-width: 100%;
   }
   .crumb-root,
   .crumb-sep {
@@ -241,7 +335,10 @@ async function onLogout() {
 
 @media (max-width: 640px) {
   .lab-content {
-    margin: 12px;
+    margin: 10px;
+  }
+  .user-tag {
+    display: none;
   }
 }
 </style>

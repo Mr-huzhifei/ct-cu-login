@@ -311,6 +311,38 @@ async function onSubmit() {
 }
 
 
+/* 手机端：卡片内边距收紧，标题降一档，避免 40px 边距吃掉输入框宽度 */
+@media (max-width: 640px) {
+  .login-wrap {
+    padding: 16px 12px;
+  }
+  .login-card {
+    width: 100%;
+    padding: 26px 20px 22px;
+    border-radius: 16px;
+  }
+  .brand {
+    gap: 12px;
+  }
+  .brand-mark {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  .brand-titles h1 {
+    font-size: 18px;
+  }
+  .brand-titles p {
+    font-size: 11.5px;
+  }
+  .divider {
+    margin: 20px 0 18px;
+  }
+  .login-btn {
+    height: 44px;
+  }
+}
+
 /* 用户要求减少动效时：辉光漂浮、品牌扫光、卡片入场全部关掉 */
 @media (prefers-reduced-motion: reduce) {
   .glow,

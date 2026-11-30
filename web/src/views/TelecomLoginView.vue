@@ -129,12 +129,13 @@
                   </span>
                 </a-button>
               </div>
-              <div v-if="!image" class="carrier-hint">填写 11 位手机号后，点击右侧「获取验证码」</div>
+              <!-- 文案不写「右侧/左侧」：手机端按钮改为纵向堆叠，方向描述会失效 -->
+              <div v-if="!image" class="carrier-hint">填写 11 位手机号后，点击「获取验证码」</div>
               <div v-else-if="!smsSent" class="carrier-hint">
                 输入图片中的 <strong>4 位字符</strong>（不区分大小写），看不清可点击图片换一张
               </div>
               <div v-else-if="cooldown === 0" class="carrier-hint">
-                未收到短信？点击右侧图片刷新图形码即可重新发送
+                未收到短信？点击验证码图片刷新图形码即可重新发送
               </div>
             </div>
           </section>
@@ -186,7 +187,7 @@
         <div class="carrier-actions">
           <span class="carrier-action-note">
             <InfoCircleOutlined />
-            <span>{{ smsSent ? '短信已发出，填写 6 位验证码后点击右侧按钮完成绑定。' : '依次完成上面 3 步以生成并绑定虚拟设备。' }}</span>
+            <span>{{ smsSent ? '短信已发出，填写 6 位验证码后点击下方按钮完成绑定。' : '依次完成上面 3 步以生成并绑定虚拟设备。' }}</span>
           </span>
           <a-button v-if="image || flow" :disabled="loginLoading" @click="resetFlow">
             <template #icon><ReloadOutlined /></template>
@@ -335,7 +336,7 @@
         <CheckCircleFilled class="carrier-result-icon" />
         <div>
           <div class="carrier-result-title">设备绑定成功</div>
-          <div class="carrier-result-sub">已加入右侧暂存列表，可直接复制或继续绑下一个号</div>
+          <div class="carrier-result-sub">已加入暂存列表，可直接复制或继续绑下一个号</div>
         </div>
       </div>
       <div class="carrier-idbox">{{ androidId }}</div>
@@ -463,6 +464,7 @@ function show(text: string, type: 'info' | 'success' | 'warning' | 'error' = 'in
 
 function resetFlow() {
   stopCooldown()
+  androidId.value = ''
   flow.value = ''
   image.value = ''
   captcha.value = ''

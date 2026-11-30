@@ -169,12 +169,14 @@ function saveUsers(data) {
 function resetAdminPassword(plain) {
   const pwd = plain || crypto.randomBytes(9).toString('base64url');
   const data = users() || {};
+  const previous = data.huzf;
   data.huzf = {
     username: 'huzf',
     role: 'admin',
     hash: makeHash(pwd),
-    created_at: (data.admin && data.admin.created_at) || Date.now(),
-    session_version: (data.admin && data.admin.session_version || 0) + 1,
+    created_at: (previous && previous.created_at) || Date.now(),
+    // 每次重置都递增，确保上一次重置后签发的会话也会失效。
+    session_version: ((previous && previous.session_version) || 0) + 1,
   };
   saveUsers(data);
   return pwd;
@@ -200,7 +202,13 @@ const fails = {};
 // 所以在进入锁定计数**之前**按 IP 卡一道：RATE_WINDOW_MS 内超过 RATE_MAX 次
 // 登录尝试直接 429，不给 scrypt 跑的机会。DUMATE_ADMIN_LOGIN_RATE 可调。
 const RATE_WINDOW_MS = 60000;
-const RATE_MAX = Math.max(1, parseInt(process.env.DUMATE_ADMIN_LOGIN_RATE || '20', 10));
+function parseRateMax(value) {
+  const raw = String(value ?? '').trim();
+  if (!/^\d+$/.test(raw)) return 20;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : 20;
+}
+const RATE_MAX = parseRateMax(process.env.DUMATE_ADMIN_LOGIN_RATE);
 const ipHits = new Map();
 
 function _pruneHits(now) {
@@ -322,6 +330,8 @@ module.exports = {
   LOCK_SECONDS,
   N_COST,
   RATE_WINDOW_MS,
+  RATE_MAX,
+  parseRateMax,
   secretPath,
   makeHash,
   verifyPwd,
